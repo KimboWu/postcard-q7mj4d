@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>沖繩來信</title><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#fffdf8"><meta property="og:title" content="沖繩來信"><meta property="og:description" content="妳有一件行李待領。"><link rel="icon" href="data:,"><style>body{background:#fffdf8;color:#095765;text-align:center;margin:0;font-family:system-ui,sans-serif}main{min-height:100vh;min-height:100svh;display:grid;place-content:center;padding:0 10vw;box-sizing:border-box}h1{letter-spacing:.16em;font-size:1.85rem}p{font-size:1.06rem;line-height:1.9}b{color:#c64234;letter-spacing:3px;font:italic 1.28rem Georgia,serif}button{background:#095765;color:white;border:none;min-height:48px;width:165px;border-radius:35px;margin:12px auto;font-size:1rem}</style></head><body><main><b>From Okinawa</b><h1>沖繩來信</h1><p id="msg">正在領取妳的行李…</p><button hidden id="retry">再試一次</button><noscript>請使用已開啟 JavaScript 的瀏覽器。</noscript></main><script>
+const pieces=["card0.bin","card1.bin","card2.bin","card3.bin","card4.bin","card5.bin","card6.bin","card7.bin","card8.bin"];
+(function boot(){
+ const key=location.hash.slice(1), msg=document.getElementById('msg'),retry=document.getElementById('retry');
+ if(!/^[\w-]{32}$/.test(key)){msg.textContent='請掃描邀請卡上的 QR Code，或打開收到的完整連結。';return}
+ if(!window.crypto||!crypto.subtle){msg.textContent='請在 Safari 或 Chrome 開啟完整連結。';return}
+ async function openLetter(){
+  msg.textContent='正在領取妳的行李…';retry.hidden=true;
+  try{
+   const k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)),{name:'AES-GCM'},false,['decrypt']);
+   const chunks=await Promise.all(pieces.map(async file=>{const r=await fetch(file,{cache:'no-cache',credentials:'omit'});if(!r.ok)throw Error('offline');return new Uint8Array(await r.arrayBuffer())}));
+   const payload=new Uint8Array(chunks.reduce((n,c)=>n+c.byteLength,0));let offset=0;
+   for(const part of chunks){payload.set(part,offset);offset+=part.byteLength}
+   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},k,payload.slice(12));
+   const html=new TextDecoder().decode(plain);
+   document.open(); document.write(html); document.close();
+  }catch(e){msg.textContent='暫時打不開行李箱。請確認網路，或重新掃描邀請卡。';retry.hidden=false}
+ }
+ retry.onclick=openLetter;
+ openLetter();
+})();
+</script></body></html>
